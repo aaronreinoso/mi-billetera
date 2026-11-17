@@ -2,6 +2,7 @@
   "expo": {
     "name": "mi-billetera",
     "slug": "mi-billetera",
+    "scheme": "mibilletera",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,6 +17,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.gya.mibilletera",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -25,6 +27,11 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7247f5c4-8e60-45e5-b957-10d0753f34b9"
+      }
     }
   }
 }
