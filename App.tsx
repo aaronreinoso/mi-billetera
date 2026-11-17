@@ -1,78 +1,175 @@
-import "react-native-gesture-handler";
-import React, { useState, useEffect } from "react";
-import { NavigationContainer } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { Session } from "@supabase/supabase-js";
-import { supabase } from "./lib/supabase";
-import { View, Text, ActivityIndicator } from "react-native";
+import 'react-native-gesture-handler';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, View, ActivityIndicator, Linking, Alert } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from './lib/supabase';
+import { parseRecoveryInputAndSession } from './src/services/authService';
+import type { RootStackParamList } from './src/types';
 
-import LoginScreen from "./src/screens/LoginScreen";
-import HomeScreen from "./src/screens/HomeScreen";
-import AddExpenseScreen from "./src/screens/AddExpenseScreen";
-import StatsScreen from "./src/screens/StatsScreen";
+import LoginScreen from './src/screens/LoginScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import LoansScreen from './src/screens/LoansScreen';
+import AddExpenseScreen from './src/screens/AddExpenseScreen';
+import StatsScreen from './src/screens/StatsScreen';
+import HouseholdScreen from './src/screens/HouseholdScreen';
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const linking = {
+  prefixes: ['mibilletera://', 'https://mibilletera.app'],
+  config: {
+    screens: {
+      Home: '',
+      Loans: 'loans',
+      AddExpense: 'add',
+      Stats: 'stats',
+      Household: 'household',
+      Login: 'login',
+    },
+  },
+};
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // 1. Verificamos si ya hay sesión guardada en el celular
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setLoading(false);
-    });
+    let isMounted = true;
 
-    // 2. Escuchamos cambios (Login, Logout, etc.)
+    supabase.auth
+      .getSession()
+      .then(({ data: { session: activeSession } }) => {
+        if (isMounted) {
+          setSession(activeSession);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setLoading(false);
+        }
+      });
+
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (isMounted) {
+        setSession(nextSession);
+        if (event === 'PASSWORD_RECOVERY') {
+          Alert.alert(
+            'Sesión de recuperación activa',
+            'Toca el ícono de llave (🔑) en la esquina superior izquierda para guardar tu nueva contraseña.',
+          );
+        }
+      }
     });
 
-    return () => subscription.unsubscribe();
+    const handleDeepLinkUrl = async (url: string | null) => {
+      if (!url) {
+        return;
+      }
+      if (
+        url.includes('access_token=') ||
+        url.includes('token_hash=') ||
+        url.includes('type=recovery')
+      ) {
+        try {
+          await parseRecoveryInputAndSession(url);
+          Alert.alert(
+            'Enlace verificado',
+            'Tu cuenta ha sido recuperada. Puedes definir tu nueva contraseña tocando el ícono de llave (🔑) arriba a la izquierda.',
+          );
+        } catch {
+          // Non-fatal if link already consumed
+        }
+      }
+    };
+
+    Linking.getInitialURL()
+      .then((initialUrl) => {
+        handleDeepLinkUrl(initialUrl);
+      })
+      .catch(() => {});
+
+    const urlSubscription = Linking.addEventListener('url', (event) => {
+      handleDeepLinkUrl(event.url);
+    });
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+      urlSubscription.remove();
+    };
   }, []);
 
-  // Pantalla de carga mientras verificamos sesión
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large" color="#0000ff" />
-      </View>
+      <SafeAreaProvider>
+        <View
+          style={styles.loadingContainer}
+           accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Cargando aplicación"
+        >
+          <ActivityIndicator size="large" color="#007AFF" />
+        </View>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <NavigationContainer>
-      <Stack.Navigator>
-        {session && session.user ? (
-          <>
+    <SafeAreaProvider>
+      <NavigationContainer linking={linking}>
+        <Stack.Navigator>
+          {session && session.user ? (
+            <>
+              <Stack.Screen
+                name="Home"
+                component={HomeScreen}
+                options={{ headerShown: false, animation: 'fade' }}
+              />
+              <Stack.Screen
+                name="Loans"
+                component={LoansScreen}
+                options={{ headerShown: false, animation: 'fade' }}
+              />
+              <Stack.Screen
+                name="AddExpense"
+                component={AddExpenseScreen}
+                options={{ title: 'Nuevo Gasto', presentation: 'modal' }}
+              />
+              <Stack.Screen
+                name="Stats"
+                component={StatsScreen}
+                options={{ headerShown: false, animation: 'fade' }}
+              />
+              <Stack.Screen
+                name="Household"
+                component={HouseholdScreen}
+                options={{ headerShown: false, animation: 'fade' }}
+              />
+            </>
+          ) : (
             <Stack.Screen
-              name="Home"
-              component={HomeScreen}
+              name="Login"
+              component={LoginScreen}
               options={{ headerShown: false }}
             />
-            {/* AGREGA ESTA LÍNEA 👇 */}
-            <Stack.Screen
-              name="AddExpense"
-              component={AddExpenseScreen}
-              options={{ title: "Nuevo Gasto", presentation: "modal" }}
-            />
-            <Stack.Screen
-              name="Stats"
-              component={StatsScreen}
-              options={{ headerShown: false }} // Usamos nuestro propio header personalizado
-            />
-          </>
-        ) : (
-          <Stack.Screen
-            name="Login"
-            component={LoginScreen}
-            options={{ headerShown: false }}
-          />
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+    </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F2F2F7',
+  },
+});
