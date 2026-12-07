@@ -120,8 +120,8 @@ interface ObsidianWalletPassProps {
   onNextMonth: () => void;
   onOpenStats: () => void;
   onOpenBudgetModal: () => void;
-  onOpenPasswordModal?: () => void;
-  onSignOut: () => void;
+  isCurrentMonth?: boolean;
+  onResetToToday?: () => void;
 }
 
 export function ObsidianWalletPass({
@@ -132,8 +132,8 @@ export function ObsidianWalletPass({
   onNextMonth,
   onOpenStats,
   onOpenBudgetModal,
-  onOpenPasswordModal,
-  onSignOut,
+  isCurrentMonth = true,
+  onResetToToday,
 }: ObsidianWalletPassProps) {
   const burnColor =
     burnRate.level === 'exceeded'
@@ -149,30 +149,20 @@ export function ObsidianWalletPass({
     <View style={styles.walletCard}>
       {/* Top Action Bar */}
       <View style={styles.walletTopBar}>
-        <View style={styles.walletLeftActions}>
+        {!isCurrentMonth && onResetToToday ? (
           <TouchableOpacity
-            style={styles.walletIconButton}
-            onPress={onSignOut}
+            style={styles.walletTodayPill}
+            onPress={onResetToToday}
             hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="button"
-            accessibilityLabel="Cerrar sesión"
-            accessibilityHint="Cierra tu sesión actual"
+            accessibilityLabel="Volver al mes actual"
+            accessibilityHint="Regresa al mes y año en curso"
           >
-            <Ionicons name="log-out-outline" size={19} color="#E2E8F0" />
+            <Text style={styles.walletTodayPillText}>Hoy</Text>
           </TouchableOpacity>
-          {onOpenPasswordModal ? (
-            <TouchableOpacity
-              style={styles.walletIconButton}
-              onPress={onOpenPasswordModal}
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-              accessibilityRole="button"
-              accessibilityLabel="Cambiar contraseña"
-              accessibilityHint="Abre el cuadro para cambiar tu contraseña actual"
-            >
-              <Ionicons name="key-outline" size={18} color="#E2E8F0" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        ) : (
+          <View style={styles.walletTopSpacer} accessible={false} />
+        )}
 
         {/* Interactive Month/Year Switcher */}
         <View style={styles.monthSelector}>
@@ -242,7 +232,7 @@ export function ObsidianWalletPass({
         <View style={styles.burnRateHeaderRow}>
           <View style={[styles.burnStatusPill, { backgroundColor: `${burnColor}22` }]}>
             <View style={[styles.burnStatusDot, { backgroundColor: burnColor }]} />
-            <Text style={[styles.burnStatusText, { color: burnColor }]}>
+            <Text style={[styles.burnStatusText, { color: burnColor }]} numberOfLines={1}>
               {burnRate.statusLabel}
             </Text>
           </View>
@@ -256,7 +246,7 @@ export function ObsidianWalletPass({
             accessibilityHint="Abre el diálogo para ajustar el presupuesto mensual del hogar"
           >
             <Ionicons name="options-outline" size={15} color="#94A3B8" />
-            <Text style={styles.budgetGoalButtonText}>
+            <Text style={styles.budgetGoalButtonText} numberOfLines={1}>
               Meta: {formatCurrency(burnRate.budget)}
             </Text>
           </TouchableOpacity>
@@ -317,7 +307,9 @@ export function CoupleBalanceCard({
       <View style={styles.balanceHeaderRow}>
         <View style={styles.balanceTitleGroup}>
           <Ionicons name="people-outline" size={18} color={COLORS.electricBlue} />
-          <Text style={styles.balanceTitle}>Termómetro de Equidad (50/50)</Text>
+          <Text style={styles.balanceTitle} numberOfLines={1} ellipsizeMode="tail">
+            Termómetro de Equidad (50/50)
+          </Text>
         </View>
         <View
           style={[
@@ -558,6 +550,9 @@ export function BottomTabBar({
                   styles.tabLabel,
                   isActive && styles.tabLabelActive,
                 ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 {tab.label}
               </Text>
@@ -601,6 +596,9 @@ export function BottomTabBar({
                   styles.tabLabel,
                   isActive && styles.tabLabelActive,
                 ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 {tab.label}
               </Text>
@@ -714,10 +712,27 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  walletLeftActions: {
-    flexDirection: 'row',
+  walletTopSpacer: {
+    width: 40,
+    height: 40,
+    flexShrink: 0,
+  },
+  walletTodayPill: {
+    minWidth: 44,
+    height: 32,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.pill,
+    backgroundColor: 'rgba(16, 185, 129, 0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.45)',
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 6,
+    flexShrink: 0,
+  },
+  walletTodayPillText: {
+    color: '#6EE7B7',
+    fontSize: 12,
+    fontWeight: '700',
   },
   walletIconButton: {
     width: 40,
@@ -786,11 +801,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 8,
   },
   burnStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
@@ -800,15 +817,18 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     marginRight: 6,
+    flexShrink: 0,
   },
   burnStatusText: {
     fontSize: 12,
     fontWeight: '700',
+    flexShrink: 1,
   },
   budgetGoalButton: {
     minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     paddingHorizontal: 8,
   },
   budgetGoalButtonText: {
@@ -816,6 +836,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     marginLeft: 5,
+    flexShrink: 1,
     fontVariant: ['tabular-nums'],
   },
   burnBarTrack: {
@@ -873,9 +894,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 12,
   },
   balanceTitleGroup: {
+    flex: 1,
+    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -884,11 +908,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginLeft: 6,
+    flexShrink: 1,
   },
   equityBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
+    flexShrink: 0,
   },
   equityBadgeBalanced: {
     backgroundColor: '#ECFDF5',
@@ -942,6 +968,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: COLORS.textSecondary,
+    flexShrink: 1,
   },
   memberAmount: {
     fontSize: 16,
@@ -1033,6 +1060,7 @@ const styles = StyleSheet.create({
   },
   balanceActionsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 10,

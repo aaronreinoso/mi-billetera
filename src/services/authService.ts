@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { extractRecoveryParamsFromUrlOrCode } from '../utils/formatters';
@@ -7,7 +8,7 @@ function formatAuthError(error: unknown, fallbackMessage: string): string {
   if (
     /network request failed|failed to fetch|networkerror|load failed/i.test(rawMessage)
   ) {
-    return 'No se pudo conectar con el servidor de Supabase (Network request failed). Verifica tu conexión a internet o asegúrate de que el proyecto en supabase.com no esté pausado por inactividad.';
+    return 'No se pudo conectar con el servidor. Verifica tu conexión a internet e inténtalo nuevamente.';
   }
   return rawMessage || fallbackMessage;
 }
@@ -73,8 +74,19 @@ export async function signUpWithEmail(
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut();
   if (error) {
-    throw new Error(error.message || 'No se pudo cerrar la sesión.');
+    throw new Error(formatAuthError(error, 'No se pudo cerrar la sesión.'));
   }
+}
+
+export async function deleteAccount(): Promise<void> {
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) {
+    throw new Error(
+      'No se pudo eliminar tu cuenta en el servidor. Verifica tu conexión o contacta a soporte.',
+    );
+  }
+  await AsyncStorage.clear().catch(() => {});
+  await supabase.auth.signOut().catch(() => {});
 }
 
 export async function getCurrentUser(): Promise<User> {

@@ -6,6 +6,7 @@ import {
   TextInput,
   TouchableOpacity,
   Text,
+  Image,
   ActivityIndicator,
   KeyboardAvoidingView,
   ScrollView,
@@ -174,8 +175,13 @@ export default function LoginScreen(_props: LoginScreenProps) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerBlock}>
+          <Image
+            source={require('../../assets/icon.png')}
+            style={styles.brandLogo}
+            accessibilityIgnoresInvertColors
+          />
           <Text style={styles.title} accessibilityRole="header">
-            Finanzas Juntos 🏠
+            Mi Billetera
           </Text>
           <Text style={styles.subtitle}>
             {isRecovery
@@ -457,7 +463,7 @@ export default function LoginScreen(_props: LoginScreenProps) {
               accessibilityLabel={isSignUp ? 'Crear Cuenta' : 'Entrar'}
               accessibilityHint={
                 isSignUp
-                  ? 'Registra tu nueva cuenta en Finanzas Juntos'
+                  ? 'Registra tu nueva cuenta en Mi Billetera'
                   : 'Inicia sesión con tu correo y contraseña'
               }
               accessibilityState={{ disabled: loading, busy: loading }}
@@ -490,6 +496,12 @@ const styles = StyleSheet.create({
   headerBlock: {
     marginBottom: 24,
     alignItems: 'center',
+  },
+  brandLogo: {
+    width: 84,
+    height: 84,
+    borderRadius: 22,
+    marginBottom: 14,
   },
   title: {
     fontSize: 32,

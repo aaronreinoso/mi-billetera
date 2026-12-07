@@ -10,6 +10,8 @@ import {
   Modal,
   TextInput,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -282,7 +284,7 @@ export default function StatsScreen({ navigation, route }: StatsScreenProps) {
             >
               <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
             </TouchableOpacity>
-            <Text style={styles.title} accessibilityRole="header">
+            <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
               Análisis Mensual
             </Text>
             <TouchableOpacity
@@ -526,7 +528,10 @@ export default function StatsScreen({ navigation, route }: StatsScreenProps) {
         animationType="fade"
         onRequestClose={() => setEditingCategoryName(null)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>
               Tope para {editingCategoryName}
@@ -585,7 +590,7 @@ export default function StatsScreen({ navigation, route }: StatsScreenProps) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <BottomTabBar

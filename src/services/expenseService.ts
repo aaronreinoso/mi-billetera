@@ -17,20 +17,45 @@ import {
 } from '../utils/formatters';
 import { ingestRemoteLoanRows } from './loanService';
 import {
+  enqueueOfflineDelete,
   enqueueOfflineExpense,
+  enqueueOfflineUpdate,
   getOfflineExpenses,
   removeOfflineExpense,
   syncOfflineQueue,
 } from './offlineQueueService';
+import { isNetworkError, reportNetworkStatus } from './networkService';
 
 const HOUSEHOLD_CACHE_KEY = '@mi_billetera/cached_household_profile';
+const EXPENSES_CACHE_KEY = '@mi_billetera/cached_expenses_v1';
+const CATEGORIES_CACHE_KEY = '@mi_billetera/cached_categories_v1';
 
 let cachedExpenses: Expense[] = [];
 const inFlightOptimisticExpenses = new Map<number, Expense>();
 const localListeners = new Set<(expenses: Expense[]) => void>();
 
+async function persistExpensesCache(items: Expense[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(EXPENSES_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // Non-fatal cache write error
+  }
+}
+
+async function readPersistedExpensesCache(): Promise<Expense[]> {
+  try {
+    const raw = await AsyncStorage.getItem(EXPENSES_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Expense[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 function notifyLocalListeners(nextExpenses: Expense[]): void {
   cachedExpenses = nextExpenses;
+  persistExpensesCache(nextExpenses).catch(() => {});
   localListeners.forEach((listener) => {
     try {
       listener(cachedExpenses);
@@ -163,13 +188,28 @@ export async function fetchExpenses(): Promise<Expense[]> {
     .order('date', { ascending: false });
 
   if (error) {
-    if (pendingOffline.length > 0 || cachedExpenses.length > 0) {
-      const fallback = pendingOffline.length > 0 ? pendingOffline : cachedExpenses;
-      notifyLocalListeners(fallback);
-      return fallback;
+    if (isNetworkError(error)) {
+      reportNetworkStatus(false);
     }
-    throw new Error(error.message || 'No se pudieron cargar los gastos.');
+    const persisted =
+      cachedExpenses.length > 0 ? cachedExpenses : await readPersistedExpensesCache();
+    if (pendingOffline.length > 0 || persisted.length > 0) {
+      const mergedFallback =
+        persisted.length > 0
+          ? [
+              ...pendingOffline,
+              ...persisted.filter(
+                (p) => !pendingOffline.some((o) => o.id === p.id),
+              ),
+            ]
+          : pendingOffline;
+      notifyLocalListeners(mergedFallback);
+      return mergedFallback;
+    }
+    throw new Error('No se pudieron cargar los gastos. Verifica tu conexión.');
   }
+
+  reportNetworkStatus(true);
 
   const normalRows: Record<string, unknown>[] = [];
   const loanRows: RawLoanExpenseRow[] = [];
@@ -208,15 +248,29 @@ export async function fetchCategories(): Promise<Category[]> {
     .order('name', { ascending: true });
 
   if (error) {
-    throw new Error(error.message || 'No se pudieron cargar las categorías.');
+    try {
+      const raw = await AsyncStorage.getItem(CATEGORIES_CACHE_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (Array.isArray(cached) && cached.length > 0) {
+          return cached as Category[];
+        }
+      }
+    } catch {
+      // Fall through
+    }
+    throw new Error('No se pudieron cargar las categorías. Verifica tu conexión.');
   }
 
-  return (data ?? []).map((cat) => ({
+  const mapped = (data ?? []).map((cat) => ({
     id: Number(cat.id),
     name: String(cat.name),
     icon: String(cat.icon || 'pricetag-outline'),
     color: null,
   }));
+
+  AsyncStorage.setItem(CATEGORIES_CACHE_KEY, JSON.stringify(mapped)).catch(() => {});
+  return mapped;
 }
 
 async function resolveFastUserAndGroup(): Promise<{
@@ -401,6 +455,10 @@ export async function updateExpense(
   payload: ExpensePayload,
   snapshots?: { category?: Category | null; profileName?: string | null },
 ): Promise<void> {
+  if (!Number.isFinite(payload.amount) || payload.amount <= 0) {
+    throw new Error('El monto debe ser un número mayor a 0.');
+  }
+
   const trimmedDescription = payload.description.trim() || 'Gasto general';
   const encodedDescription = encodeExpenseDescription(
     trimmedDescription,
@@ -431,7 +489,10 @@ export async function updateExpense(
 
   if (expenseId < 0) {
     await removeOfflineExpense(expenseId);
-    await enqueueOfflineExpense(payload, snapshots);
+    await enqueueOfflineExpense(
+      { ...payload, description: encodedDescription },
+      snapshots,
+    );
     return;
   }
 
@@ -447,13 +508,27 @@ export async function updateExpense(
     updateBody.profile_id = payload.paid_by_profile_id;
   }
 
-  const { error } = await supabase
-    .from('expenses')
-    .update(updateBody)
-    .eq('id', expenseId);
+  try {
+    const { error } = await supabase
+      .from('expenses')
+      .update(updateBody)
+      .eq('id', expenseId);
 
-  if (error) {
-    throw new Error(error.message || 'No se pudo actualizar el gasto.');
+    if (error) {
+      if (isNetworkError(error)) {
+        reportNetworkStatus(false);
+        await enqueueOfflineUpdate(expenseId, updateBody);
+        return;
+      }
+      throw new Error('No se pudo actualizar el gasto.');
+    }
+  } catch (err: unknown) {
+    if (isNetworkError(err)) {
+      reportNetworkStatus(false);
+      await enqueueOfflineUpdate(expenseId, updateBody);
+      return;
+    }
+    throw err;
   }
 }
 
@@ -466,9 +541,23 @@ export async function deleteExpense(expenseId: number): Promise<void> {
     return;
   }
 
-  const { error } = await supabase.from('expenses').delete().eq('id', expenseId);
+  try {
+    const { error } = await supabase.from('expenses').delete().eq('id', expenseId);
 
-  if (error) {
-    throw new Error(error.message || 'No se pudo eliminar el gasto.');
+    if (error) {
+      if (isNetworkError(error)) {
+        reportNetworkStatus(false);
+        await enqueueOfflineDelete(expenseId);
+        return;
+      }
+      throw new Error('No se pudo eliminar el gasto.');
+    }
+  } catch (err: unknown) {
+    if (isNetworkError(err)) {
+      reportNetworkStatus(false);
+      await enqueueOfflineDelete(expenseId);
+      return;
+    }
+    throw err;
   }
 }

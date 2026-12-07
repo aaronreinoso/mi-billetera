@@ -1,12 +1,14 @@
 import 'react-native-gesture-handler';
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, ActivityIndicator, Linking, Alert } from 'react-native';
+import { StyleSheet, View, ActivityIndicator, Linking, Alert, Image, Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { parseRecoveryInputAndSession } from './src/services/authService';
+import { initNetworkMonitoring } from './src/services/networkService';
+import { syncOfflineQueue } from './src/services/offlineQueueService';
 import type { RootStackParamList } from './src/types';
 
 import LoginScreen from './src/screens/LoginScreen';
@@ -61,7 +63,7 @@ export default function App() {
         if (event === 'PASSWORD_RECOVERY') {
           Alert.alert(
             'Sesión de recuperación activa',
-            'Toca el ícono de llave (🔑) en la esquina superior izquierda para guardar tu nueva contraseña.',
+            'Ve a la pestaña Hogar → Cuenta y Seguridad → Cambiar contraseña para guardar tu nueva contraseña.',
           );
         }
       }
@@ -80,7 +82,7 @@ export default function App() {
           await parseRecoveryInputAndSession(url);
           Alert.alert(
             'Enlace verificado',
-            'Tu cuenta ha sido recuperada. Puedes definir tu nueva contraseña tocando el ícono de llave (🔑) arriba a la izquierda.',
+            'Tu cuenta ha sido recuperada. Ve a Hogar → Cuenta y Seguridad → Cambiar contraseña para definir tu nueva clave.',
           );
         } catch {
           // Non-fatal if link already consumed
@@ -98,10 +100,15 @@ export default function App() {
       handleDeepLinkUrl(event.url);
     });
 
+    const stopNetworkMonitor = initNetworkMonitoring(() => {
+      syncOfflineQueue().catch(() => {});
+    });
+
     return () => {
       isMounted = false;
       subscription.unsubscribe();
       urlSubscription.remove();
+      stopNetworkMonitor();
     };
   }, []);
 
@@ -110,11 +117,17 @@ export default function App() {
       <SafeAreaProvider>
         <View
           style={styles.loadingContainer}
-           accessible
+          accessible
           accessibilityRole="progressbar"
           accessibilityLabel="Cargando aplicación"
         >
-          <ActivityIndicator size="large" color="#007AFF" />
+          <Image
+            source={require('./assets/icon.png')}
+            style={styles.loadingLogo}
+            accessibilityIgnoresInvertColors
+          />
+          <Text style={styles.loadingBrand}>Mi Billetera</Text>
+          <ActivityIndicator size="large" color="#10B981" style={{ marginTop: 18 }} />
         </View>
       </SafeAreaProvider>
     );
@@ -170,6 +183,18 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#0D1117',
+  },
+  loadingLogo: {
+    width: 96,
+    height: 96,
+    borderRadius: 24,
+    marginBottom: 14,
+  },
+  loadingBrand: {
+    color: '#F8FAFC',
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
 });

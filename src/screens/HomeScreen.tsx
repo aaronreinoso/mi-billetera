@@ -11,6 +11,8 @@ import {
   Modal,
   ScrollView,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   type AccessibilityActionEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,7 +28,6 @@ import {
   SegmentedControl,
   type AppTabKey,
 } from '../components/ui';
-import { signOut, updateUserPassword } from '../services/authService';
 import {
   BUDGET_PRESETS,
   DEFAULT_MONTHLY_BUDGET,
@@ -117,10 +118,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
   const [budgetModalVisible, setBudgetModalVisible] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState('');
-
-  const [passwordModalVisible, setPasswordModalVisible] = useState(false);
-  const [newPasswordDraft, setNewPasswordDraft] = useState('');
-  const [changingPassword, setChangingPassword] = useState(false);
 
   // Instant ("en caliente") local expense & loan subscriptions
   useEffect(() => {
@@ -483,35 +480,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     [periodExpenses, selectedMonth, selectedYear, categories, now, household],
   );
 
-  const handleSaveNewPassword = useCallback(async () => {
-    if (!newPasswordDraft || newPasswordDraft.length < 6) {
-      Alert.alert(
-        'Contraseña muy corta',
-        'La nueva contraseña debe tener al menos 6 caracteres.',
-      );
-      return;
-    }
-
-    setChangingPassword(true);
-    try {
-      await updateUserPassword(newPasswordDraft);
-      setNewPasswordDraft('');
-      setPasswordModalVisible(false);
-      Alert.alert(
-        '¡Contraseña actualizada!',
-        'Tu contraseña ha sido cambiada exitosamente.',
-      );
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'No se pudo actualizar la contraseña.';
-      Alert.alert('Error', message);
-    } finally {
-      setChangingPassword(false);
-    }
-  }, [newPasswordDraft]);
-
   const confirmDeleteExpense = useCallback(
     (item: Expense) => {
       Alert.alert(
@@ -557,24 +525,14 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     [navigation, confirmDeleteExpense],
   );
 
-  const handleSignOut = useCallback(() => {
-    Alert.alert('Cerrar sesión', '¿Estás seguro de que deseas cerrar tu sesión?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Cerrar sesión',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await signOut();
-          } catch (error: unknown) {
-            const message =
-              error instanceof Error ? error.message : 'No se pudo cerrar la sesión.';
-            Alert.alert('Error', message);
-          }
-        },
-      },
-    ]);
+  const handleResetToToday = useCallback(() => {
+    const today = new Date();
+    setSelectedMonth(today.getMonth());
+    setSelectedYear(today.getFullYear());
   }, []);
+
+  const isCurrentMonth =
+    selectedMonth === now.getMonth() && selectedYear === now.getFullYear();
 
   const handleSelectTab = useCallback(
     (tab: AppTabKey) => {
@@ -744,11 +702,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           })
         }
         onOpenBudgetModal={handleOpenBudgetModal}
-        onOpenPasswordModal={() => {
-          setNewPasswordDraft('');
-          setPasswordModalVisible(true);
-        }}
-        onSignOut={handleSignOut}
+        isCurrentMonth={isCurrentMonth}
+        onResetToToday={handleResetToToday}
       />
 
       <CoupleBalanceCard
@@ -785,11 +740,17 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       {recurringTemplates.length > 0 ? (
         <View style={styles.recurringStripContainer}>
           <View style={styles.recurringStripHeader}>
-            <Text style={styles.recurringStripTitle}>
+            <Text
+              style={styles.recurringStripTitle}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
               Gastos fijos de {periodLabel} (1 toque)
             </Text>
             <TouchableOpacity
+              style={styles.recurringStripActionButton}
               onPress={() => navigation.navigate('Household')}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityRole="button"
               accessibilityLabel="Editar gastos fijos en Hogar"
             >
@@ -963,7 +924,10 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         animationType="fade"
         onRequestClose={() => setBudgetModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle} accessibilityRole="header">
               Meta Mensual del Hogar
@@ -1029,73 +993,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
-      </Modal>
-
-      {/* Change Password Modal */}
-      <Modal
-        visible={passwordModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPasswordModalVisible(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle} accessibilityRole="header">
-              Cambiar Contraseña
-            </Text>
-            <Text style={styles.modalSubtitle}>
-              Ingresa tu nueva contraseña (mínimo 6 caracteres) para actualizar el acceso a tu cuenta.
-            </Text>
-
-            <View style={styles.modalInputRow}>
-              <Ionicons
-                name="key-outline"
-                size={20}
-                color={COLORS.electricBlue}
-                style={{ marginRight: 8 }}
-              />
-              <TextInput
-                style={[styles.modalInput, { fontSize: 18 }]}
-                value={newPasswordDraft}
-                onChangeText={setNewPasswordDraft}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="Nueva contraseña (mín. 6 caracteres)"
-                placeholderTextColor="#94A3B8"
-                editable={!changingPassword}
-                accessibilityLabel="Nueva contraseña"
-              />
-            </View>
-
-            <View style={styles.modalActionsRow}>
-              <TouchableOpacity
-                style={styles.modalCancelButton}
-                onPress={() => setPasswordModalVisible(false)}
-                disabled={changingPassword}
-                accessibilityRole="button"
-                accessibilityLabel="Cancelar cambio de contraseña"
-              >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSaveButton}
-                onPress={handleSaveNewPassword}
-                disabled={changingPassword}
-                accessibilityRole="button"
-                accessibilityLabel="Guardar nueva contraseña"
-              >
-                {changingPassword ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.modalSaveText}>Actualizar</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <BottomTabBar
@@ -1157,14 +1055,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 6,
   },
   recurringStripTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
+  },
+  recurringStripActionButton: {
+    flexShrink: 0,
+    paddingVertical: 4,
+    paddingLeft: 4,
   },
   recurringStripAction: {
     fontSize: 12,

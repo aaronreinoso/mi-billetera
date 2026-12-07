@@ -10,6 +10,8 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -450,7 +452,7 @@ export default function LoansScreen({ navigation }: LoansScreenProps) {
                       size={15}
                       color={COLORS.electricBlue}
                     />
-                    <Text style={styles.directionPillText}>
+                    <Text style={styles.directionPillText} numberOfLines={1} ellipsizeMode="tail">
                       {loan.lenderName} prestó a {loan.borrowerName}
                     </Text>
                   </View>
@@ -900,11 +902,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 14,
   },
   obsidianBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     backgroundColor: 'rgba(56, 189, 248, 0.14)',
     paddingHorizontal: 10,
     paddingVertical: 5,
@@ -916,10 +920,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
+    flexShrink: 1,
   },
   newLoanTopBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     backgroundColor: COLORS.electricBlue,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -1110,11 +1116,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 8,
   },
   directionPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     backgroundColor: '#EFF6FF',
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1125,10 +1133,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#1D4ED8',
+    flexShrink: 1,
   },
   loanTopRight: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 8,
   },
   loanDateText: {

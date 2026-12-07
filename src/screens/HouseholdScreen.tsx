@@ -11,12 +11,14 @@ import {
   Modal,
   ActivityIndicator,
   RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBar, COLORS, RADIUS, type AppTabKey } from '../components/ui';
-import { signOut, updateUserPassword } from '../services/authService';
+import { deleteAccount, signOut, updateUserPassword } from '../services/authService';
 import {
   BUDGET_PRESETS,
   getMonthlyBudget,
@@ -290,6 +292,31 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
     ]);
   };
 
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      'Eliminar cuenta permanentemente',
+      'Esta acción eliminará tu cuenta y tus datos locales de forma permanente. No se puede deshacer. ¿Deseas continuar?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar mi cuenta',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteAccount();
+            } catch (error: unknown) {
+              const msg =
+                error instanceof Error
+                  ? error.message
+                  : 'No se pudo eliminar la cuenta.';
+              Alert.alert('Error', msg);
+            }
+          },
+        },
+      ],
+    );
+  };
+
   const handleSelectTab = (tab: AppTabKey) => {
     if (tab === 'Household') {
       return;
@@ -323,7 +350,7 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
               size={14}
               color={household.partnerProfile ? '#F472B6' : '#38BDF8'}
             />
-            <Text style={styles.statusPillText}>
+            <Text style={styles.statusPillText} numberOfLines={1} ellipsizeMode="tail">
               {household.partnerProfile
                 ? `VINCULADO CON ${(household.partnerProfile.full_name || 'TU PAREJA').toUpperCase()}`
                 : 'HOGAR LISTO PARA VINCULAR'}
@@ -455,9 +482,11 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
         {/* Recurring Fixed Monthly Bills Manager */}
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderSpread}>
-            <View style={styles.sectionHeaderRow}>
+            <View style={[styles.sectionHeaderRow, { flex: 1, flexShrink: 1, marginBottom: 0 }]}>
               <Ionicons name="repeat-outline" size={20} color={COLORS.amber} />
-              <Text style={styles.sectionTitle}>Gastos Fijos del Mes</Text>
+              <Text style={styles.sectionTitle} numberOfLines={1}>
+                Gastos Fijos del Mes
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.addSmallBtn}
@@ -483,9 +512,11 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
                     color={COLORS.electricBlue}
                   />
                 </View>
-                <View>
-                  <Text style={styles.recurringLabel}>{item.label}</Text>
-                  <Text style={styles.recurringMeta}>
+                <View style={{ flex: 1, flexShrink: 1 }}>
+                  <Text style={styles.recurringLabel} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                  <Text style={styles.recurringMeta} numberOfLines={1}>
                     {formatCurrency(item.defaultAmount)} ·{' '}
                     {item.splitRatio === '50_50'
                       ? '50/50 Compartido'
@@ -527,13 +558,28 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.accountOptionRow, { borderBottomWidth: 0 }]}
+            style={styles.accountOptionRow}
             onPress={handleSignOut}
           >
             <View style={styles.accountOptionLeft}>
               <Ionicons name="log-out-outline" size={19} color={COLORS.crimson} />
               <Text style={[styles.accountOptionText, { color: COLORS.crimson }]}>
                 Cerrar sesión
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.accountOptionRow, { borderBottomWidth: 0 }]}
+            onPress={handleDeleteAccount}
+            accessibilityRole="button"
+            accessibilityLabel="Eliminar cuenta permanentemente"
+          >
+            <View style={styles.accountOptionLeft}>
+              <Ionicons name="trash-outline" size={19} color={COLORS.crimson} />
+              <Text style={[styles.accountOptionText, { color: COLORS.crimson }]}>
+                Eliminar cuenta
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
@@ -548,7 +594,10 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
         animationType="fade"
         onRequestClose={() => setRecurringModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Nuevo Gasto Fijo Mensual</Text>
             <Text style={styles.modalSubtitle}>
@@ -615,7 +664,7 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Change Password Modal */}
@@ -625,7 +674,10 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
         animationType="fade"
         onRequestClose={() => setPasswordModalVisible(false)}
       >
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Cambiar Contraseña</Text>
             <Text style={styles.modalSubtitle}>
@@ -663,7 +715,7 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <BottomTabBar
@@ -709,6 +761,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
+    flexShrink: 1,
   },
   codeEyebrow: {
     color: '#94A3B8',
@@ -757,12 +810,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 6,
   },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.textPrimary,
+    flexShrink: 1,
   },
   sectionSubtitle: {
     fontSize: 12,
@@ -878,6 +933,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: RADIUS.pill,
     gap: 3,
+    flexShrink: 0,
   },
   addSmallBtnText: {
     fontSize: 12,
@@ -917,7 +973,11 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   deleteRecBtn: {
-    padding: 6,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   accountOptionRow: {
     flexDirection: 'row',
