@@ -65,6 +65,7 @@ import type {
   Profile,
   RecurringExpenseTemplate,
 } from '../types';
+import { showAlert, showConfirm } from '../components/alerts';
 import {
   calculateBudgetBurnRate,
   calculateCoupleBalance,
@@ -482,26 +483,20 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
   const confirmDeleteExpense = useCallback(
     (item: Expense) => {
-      Alert.alert(
+      showConfirm(
         'Eliminar gasto',
         `¿Estás seguro de que quieres eliminar "${item.description}" por ${formatCurrency(item.amount)}? Esta acción no se puede deshacer.`,
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Eliminar',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                await deleteExpense(item.id);
-                await loadDashboardData();
-              } catch (error: unknown) {
-                const message =
-                  error instanceof Error ? error.message : 'No se pudo eliminar el gasto.';
-                Alert.alert('Error', message);
-              }
-            },
-          },
-        ],
+        async () => {
+          try {
+            await deleteExpense(item.id);
+            await loadDashboardData();
+          } catch (error: unknown) {
+            const message =
+              error instanceof Error ? error.message : 'No se pudo eliminar el gasto.';
+            showAlert('Error', message);
+          }
+        },
+        { confirmText: 'Eliminar', destructive: true },
       );
     },
     [loadDashboardData],

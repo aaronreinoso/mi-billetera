@@ -19,6 +19,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBar, COLORS, RADIUS, type AppTabKey } from '../components/ui';
 import { deleteAccount, signOut, updateUserPassword } from '../services/authService';
+import { showAlert, showConfirm } from '../components/alerts';
 import {
   BUDGET_PRESETS,
   getMonthlyBudget,
@@ -274,46 +275,38 @@ export default function HouseholdScreen({ navigation }: HouseholdScreenProps) {
   };
 
   const handleSignOut = () => {
-    Alert.alert('Cerrar sesión', '¿Estás seguro de que deseas cerrar tu sesión?', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Cerrar sesión',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await signOut();
-          } catch (error: unknown) {
-            const msg =
-              error instanceof Error ? error.message : 'No se pudo cerrar sesión.';
-            Alert.alert('Error', msg);
-          }
-        },
+    showConfirm(
+      'Cerrar sesión',
+      '¿Estás seguro de que deseas cerrar tu sesión?',
+      async () => {
+        try {
+          await signOut();
+        } catch (error: unknown) {
+          const msg =
+            error instanceof Error ? error.message : 'No se pudo cerrar sesión.';
+          showAlert('Error', msg);
+        }
       },
-    ]);
+      { confirmText: 'Cerrar sesión', destructive: true },
+    );
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
+    showConfirm(
       'Eliminar cuenta permanentemente',
       'Esta acción eliminará tu cuenta y tus datos locales de forma permanente. No se puede deshacer. ¿Deseas continuar?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar mi cuenta',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteAccount();
-            } catch (error: unknown) {
-              const msg =
-                error instanceof Error
-                  ? error.message
-                  : 'No se pudo eliminar la cuenta.';
-              Alert.alert('Error', msg);
-            }
-          },
-        },
-      ],
+      async () => {
+        try {
+          await deleteAccount();
+        } catch (error: unknown) {
+          const msg =
+            error instanceof Error
+              ? error.message
+              : 'No se pudo eliminar la cuenta.';
+          showAlert('Error', msg);
+        }
+      },
+      { confirmText: 'Eliminar mi cuenta', destructive: true },
     );
   };
 

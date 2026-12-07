@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, ActivityIndicator, Linking, Alert, Image, Text } from 'react-native';
+import { StyleSheet, View, ActivityIndicator, Linking, Alert, Image, Text, Platform } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -133,7 +133,7 @@ export default function App() {
     );
   }
 
-  return (
+  const appShell = (
     <SafeAreaProvider>
       <NavigationContainer linking={linking}>
         <Stack.Navigator>
@@ -176,9 +176,31 @@ export default function App() {
       </NavigationContainer>
     </SafeAreaProvider>
   );
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={styles.webOuterBackdrop}>
+        <View style={styles.webMobileShell}>{appShell}</View>
+      </View>
+    );
+  }
+
+  return appShell;
 }
 
 const styles = StyleSheet.create({
+  webOuterBackdrop: {
+    flex: 1,
+    backgroundColor: '#0D1117',
+    alignItems: 'center',
+  },
+  webMobileShell: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#F2F2F7',
+    overflow: 'hidden',
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',

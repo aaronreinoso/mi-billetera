@@ -48,7 +48,13 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Mi Billetera",
+      "shortName": "Mi Billetera",
+      "backgroundColor": "#0D1117",
+      "themeColor": "#0D1117"
     },
     "extra": {
       "eas": {
